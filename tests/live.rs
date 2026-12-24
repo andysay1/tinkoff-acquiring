@@ -16,7 +16,8 @@ fn creds() -> Option<(String, String)> {
         std::env::var("TBANK_TERMINAL_KEY"),
         std::env::var("TBANK_PASSWORD"),
     ) {
-        (Ok(k), Ok(p)) => Some((k, p)),
+        // GitHub передаёт незаданный секрет пустой строкой.
+        (Ok(k), Ok(p)) if !k.is_empty() && !p.is_empty() => Some((k, p)),
         _ => {
             eprintln!("TBANK_TERMINAL_KEY/TBANK_PASSWORD не заданы — пропуск");
             None

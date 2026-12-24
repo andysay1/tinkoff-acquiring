@@ -207,6 +207,18 @@ fn check_len(field: &str, value: &str, max: usize) -> Result<(), String> {
     Ok(())
 }
 
+fn check_data(data: &Map<String, Value>) -> Result<(), String> {
+    if data.len() > 20 {
+        return Err(format!("DATA: {} пар, максимум 20", data.len()));
+    }
+    for (k, v) in data {
+        if let Value::String(s) = v {
+            check_len(&format!("DATA.{k}"), s, 100)?;
+        }
+    }
+    Ok(())
+}
+
 impl_request!(Init => InitResponse, "v2/Init", {
     fn validate(&self) -> Result<(), String> {
         if self.amount == 0 {
@@ -219,14 +231,7 @@ impl_request!(Init => InitResponse, "v2/Init", {
         if let Some(d) = &self.description {
             check_len("Description", d, 140)?;
         }
-        if self.data.len() > 20 {
-            return Err(format!("DATA: {} пар, максимум 20", self.data.len()));
-        }
-        for (k, v) in &self.data {
-            if let Value::String(s) = v {
-                check_len(&format!("DATA.{k}"), s, 100)?;
-            }
-        }
+        check_data(&self.data)?;
         if let Some(r) = &self.receipt {
             r.validate_for_amount(self.amount)?;
         }
@@ -464,6 +469,10 @@ pub struct Cancel {
     /// Ключ идемпотентности. Для «Долями» — UUID v4, для Alfa Pay — до 30 символов.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub external_request_id: Option<String>,
+    /// Дополнительные параметры `ключ: значение` (до 20 пар, значение до 100
+    /// символов). `MerchRefundId` банк вернёт в уведомлении о возврате.
+    #[serde(rename = "DATA", skip_serializing_if = "Map::is_empty")]
+    pub data: Map<String, Value>,
 }
 
 impl Cancel {
@@ -479,6 +488,7 @@ impl Cancel {
             route: None,
             source: None,
             external_request_id: None,
+            data: Map::new(),
         }
     }
 
@@ -486,6 +496,13 @@ impl Cancel {
     #[must_use]
     pub fn receipt(mut self, receipt: impl Into<Receipt>) -> Self {
         self.receipt = Some(receipt.into());
+        self
+    }
+
+    /// Добавить пару в `DATA`.
+    #[must_use]
+    pub fn data(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
+        self.data.insert(key.into(), value.into());
         self
     }
 }
@@ -515,6 +532,7 @@ impl_request!(Cancel => CancelResponse, "v2/Cancel", {
             .is_some_and(|id| !id.trim().is_empty())
     }
     fn validate(&self) -> Result<(), String> {
+        check_data(&self.data)?;
         match &self.receipt {
             Some(r) => r.validate(),
             None => Ok(()),
@@ -556,7 +574,7 @@ response! {
 ///
 /// Сначала создайте платёж через [`Init`] (без `Recurrent`), затем вызовите
 /// `Charge` с его `PaymentId` и `RebillId` родительского платежа.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct Charge {
@@ -574,6 +592,8 @@ pub struct Charge {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub info_email: Option<String>,
 }
+
+masked_debug!(Charge);
 
 impl Charge {
     /// Списание по платежу `payment_id` с реквизитами `rebill_id`.

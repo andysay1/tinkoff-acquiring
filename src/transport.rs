@@ -191,9 +191,15 @@ fn to_form(obj: &Map<String, Value>) -> Vec<(String, String)> {
 
 /// Поля, которые не стоит печатать в текстах ошибок и логах: с ними и
 /// реквизитами терминала можно списывать деньги.
-const SENSITIVE: &[&str] = &["RebillId", "AccountToken", "Token", "CardData"];
+const SENSITIVE: &[&str] = &[
+    "RebillId",
+    "AccountToken",
+    "Token",
+    "CardData",
+    "EncryptedPaymentData",
+];
 
-fn mask(v: &mut Value) {
+pub(crate) fn mask(v: &mut Value) {
     match v {
         Value::Object(m) => {
             for (k, x) in m.iter_mut() {
@@ -207,6 +213,25 @@ fn mask(v: &mut Value) {
         Value::Array(a) => a.iter_mut().for_each(mask),
         _ => {}
     }
+}
+
+/// `Debug` запроса или ответа: поля под именами из API, секреты закрыты.
+pub(crate) fn debug_masked<T: serde::Serialize>(
+    name: &str,
+    v: &T,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    let mut out = f.debug_struct(name);
+    if let Ok(mut value) = serde_json::to_value(v) {
+        mask(&mut value);
+        if let Value::Object(fields) = &value {
+            for (k, x) in fields {
+                out.field(k, x);
+            }
+            return out.finish();
+        }
+    }
+    out.finish_non_exhaustive()
 }
 
 fn snippet(bytes: &[u8]) -> String {

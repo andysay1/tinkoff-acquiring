@@ -201,7 +201,7 @@ impl Notification {
 }
 
 /// Уведомление о статусе платежа.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct PaymentNotification {
@@ -252,8 +252,10 @@ pub struct PaymentNotification {
     pub extra: Map<String, Value>,
 }
 
+masked_debug!(PaymentNotification);
+
 /// Уведомление о привязке карты.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct CardBindingNotification {
@@ -294,8 +296,10 @@ pub struct CardBindingNotification {
     pub extra: Map<String, Value>,
 }
 
+masked_debug!(CardBindingNotification);
+
 /// Уведомление о привязке счёта СБП (приходит для `ACTIVE` и `INACTIVE`).
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct AccountBindingNotification {
@@ -329,6 +333,8 @@ pub struct AccountBindingNotification {
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
+
+masked_debug!(AccountBindingNotification);
 
 /// Уведомление о фискализации (приходит примерно через 10 минут после
 /// ответа онлайн-кассы, включается через поддержку банка).

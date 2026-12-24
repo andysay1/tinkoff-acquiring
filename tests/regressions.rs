@@ -161,3 +161,71 @@ async fn decode_errors_do_not_print_rebill_id() {
     assert!(!text.contains("SECRET-REBILL"), "{text}");
     assert!(text.contains("***"), "{text}");
 }
+
+/// 307 повторил бы подписанное тело по адресу из ответа.
+#[tokio::test]
+async fn redirects_are_not_followed() {
+    use wiremock::{matchers::method, Mock, MockServer, ResponseTemplate};
+    let bank = MockServer::start().await;
+    let other = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(307).insert_header("Location", other.uri()))
+        .mount(&bank)
+        .await;
+    let client = tinkoff_acquiring::Client::builder("TestDEMO", "pw")
+        .base_url(bank.uri())
+        .build()
+        .unwrap();
+    let err = client
+        .init(&tinkoff_acquiring::Init::new(100, "o1"))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        tinkoff_acquiring::Error::Http { status: 307, .. }
+    ));
+    assert!(other.received_requests().await.unwrap().is_empty());
+}
+
+#[test]
+fn debug_hides_recurring_tokens() {
+    use serde_json::json;
+    use tinkoff_acquiring::{Charge, ChargeQr, FinishAuthorize, GetStateResponse, Notification};
+    let notification = Notification::from_value(json!({
+        "TerminalKey": "t", "Status": "CONFIRMED", "RebillId": "SECRET", "PaymentId": 7
+    }))
+    .unwrap();
+    let state: GetStateResponse = serde_json::from_value(
+        json!({"Status": "CONFIRMED", "RebillId": "SECRET", "PaymentId": 7}),
+    )
+    .unwrap();
+    for (out, id) in [
+        (format!("{:?}", Charge::new("7", "SECRET")), "7"),
+        (format!("{:?}", ChargeQr::new("7", "SECRET")), "7"),
+        (format!("{:?}", FinishAuthorize::new("7", "SECRET")), "7"),
+        (format!("{notification:?}"), "7"),
+        (format!("{state:#?}"), "7"),
+    ] {
+        assert!(!out.contains("SECRET"), "{out}");
+        assert!(out.contains("***") && out.contains(id), "{out}");
+    }
+}
+
+#[test]
+fn cancel_sends_data_only_when_set() {
+    use tinkoff_acquiring::Cancel;
+    let plain = serde_json::to_value(Cancel::new("1")).unwrap();
+    assert!(plain.get("DATA").is_none());
+    let v = serde_json::to_value(Cancel::new("1").data("MerchRefundId", "r-1")).unwrap();
+    assert_eq!(v["DATA"]["MerchRefundId"], "r-1");
+}
+
+#[test]
+fn account_can_be_bound_through_the_digital_ruble() {
+    use tinkoff_acquiring::{AddAccountQr, QrPaymentMethod};
+    let v = serde_json::to_value(
+        AddAccountQr::new("подписка").payment_method(QrPaymentMethod::DigitalRuble),
+    )
+    .unwrap();
+    assert_eq!(v["PaymentMethod"], "DR");
+}

@@ -334,6 +334,9 @@ pub struct AddAccountQr {
     /// Срок жизни QR, `2026-10-31T23:59:59+03:00`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redirect_due_date: Option<String>,
+    /// СБП (по умолчанию) или цифровой рубль.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payment_method: Option<QrPaymentMethod>,
 }
 
 impl AddAccountQr {
@@ -345,6 +348,7 @@ impl AddAccountQr {
             bank_id: None,
             data: Map::new(),
             redirect_due_date: None,
+            payment_method: None,
         }
     }
 
@@ -363,6 +367,8 @@ setters!(AddAccountQr {
     bank_id: String,
     /// Срок жизни QR.
     redirect_due_date: String,
+    /// СБП (по умолчанию) или цифровой рубль.
+    payment_method: QrPaymentMethod,
 });
 
 impl_request!(AddAccountQr => AddAccountQrResponse, "v2/AddAccountQr");
@@ -455,7 +461,7 @@ response! {
 /// ([`v2/ChargeQr`](https://developer.tbank.ru/eacq/api/charge-qr)).
 ///
 /// Как и для карт, сначала нужен новый платёж через [`Init`](crate::Init).
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct ChargeQr {
@@ -476,6 +482,8 @@ pub struct ChargeQr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bank_member_id: Option<String>,
 }
+
+masked_debug!(ChargeQr);
 
 impl ChargeQr {
     /// Списание по платежу `payment_id` со счёта `account_token`.

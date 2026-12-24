@@ -202,7 +202,7 @@ response! {
 
 /// Привязать карту через свою форму (PCI DSS)
 /// ([`v2/AttachCard`](https://developer.tbank.ru/eacq/api/attach-card)).
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct AttachCard {
@@ -219,6 +219,8 @@ pub struct AttachCard {
     #[serde(rename = "DATA", skip_serializing_if = "Map::is_empty")]
     pub data: Map<String, Value>,
 }
+
+masked_debug!(AttachCard);
 
 impl AttachCard {
     /// Привязка карты по `request_key` с зашифрованными данными `card_data`.
@@ -378,7 +380,7 @@ impl_request!(GetCardList => Vec<Card>, "v2/GetCardList", {
 });
 
 /// Сохранённая карта.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct Card {
@@ -403,6 +405,8 @@ pub struct Card {
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
+
+masked_debug!(Card);
 
 // ---------------------------------------------------------------- RemoveCard
 

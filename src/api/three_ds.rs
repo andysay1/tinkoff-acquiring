@@ -204,7 +204,7 @@ pub fn three_ds_creq(
 
 /// Проверить версию 3DS карты
 /// ([`v2/Check3dsVersion`](https://developer.tbank.ru/eacq/api/check-3-ds-version)).
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct Check3dsVersion {
@@ -213,6 +213,8 @@ pub struct Check3dsVersion {
     /// Зашифрованные данные карты.
     pub card_data: String,
 }
+
+masked_debug!(Check3dsVersion);
 
 impl Check3dsVersion {
     /// Проверка версии 3DS для платежа `payment_id`.
@@ -248,7 +250,7 @@ response! {
 
 /// Подтвердить платёж данными карты со своей формы
 /// ([`v2/FinishAuthorize`](https://developer.tbank.ru/eacq/api/finish-authorize)).
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "PascalCase")]
 #[non_exhaustive]
 pub struct FinishAuthorize {
@@ -285,6 +287,8 @@ pub struct FinishAuthorize {
     #[serde(rename = "DATA", skip_serializing_if = "Map::is_empty")]
     pub data: Map<String, Value>,
 }
+
+masked_debug!(FinishAuthorize);
 
 impl FinishAuthorize {
     /// Оплата платежа `payment_id` зашифрованной картой `card_data`.

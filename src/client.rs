@@ -353,7 +353,9 @@ impl ClientBuilder {
     }
 
     /// Свой `reqwest::Client`. Таймауты, `User-Agent` и сертификаты из этого
-    /// builder к нему не применяются.
+    /// builder к нему не применяются. Отключите в нём редиректы
+    /// (`reqwest::redirect::Policy::none()`): на 307/308 reqwest повторит
+    /// подписанный запрос по чужому адресу.
     #[must_use]
     pub fn http_client(mut self, client: reqwest::Client) -> Self {
         self.http = Some(client);
@@ -406,6 +408,7 @@ impl ClientBuilder {
             None => {
                 #[allow(unused_mut)]
                 let mut b = reqwest::Client::builder()
+                    .redirect(reqwest::redirect::Policy::none())
                     .timeout(self.timeout)
                     .connect_timeout(self.connect_timeout)
                     .user_agent(self.user_agent.clone());
@@ -441,6 +444,7 @@ impl ClientBuilder {
             None => {
                 #[allow(unused_mut)]
                 let mut b = reqwest::blocking::Client::builder()
+                    .redirect(reqwest::redirect::Policy::none())
                     .timeout(self.timeout)
                     .connect_timeout(self.connect_timeout)
                     .user_agent(self.user_agent.clone());

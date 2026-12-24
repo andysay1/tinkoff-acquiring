@@ -104,6 +104,17 @@ macro_rules! setters {
     };
 }
 
+/// `Debug` без токенов автоплатежей и данных карты.
+macro_rules! masked_debug {
+    ($name:ident) => {
+        impl ::std::fmt::Debug for $name {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                crate::transport::debug_masked(stringify!($name), self, f)
+            }
+        }
+    };
+}
+
 /// Структура ответа API: добавляет общие поля `Success`, `ErrorCode`,
 /// `Message`, `Details` и сохраняет неизвестные поля в `extra`.
 macro_rules! response {
@@ -117,7 +128,7 @@ macro_rules! response {
         }
     ) => {
         $(#[$meta])*
-        #[derive(Clone, Debug, ::serde::Serialize, ::serde::Deserialize)]
+        #[derive(Clone, ::serde::Serialize, ::serde::Deserialize)]
         #[serde(rename_all = "PascalCase")]
         #[non_exhaustive]
         pub struct $name {
@@ -139,5 +150,7 @@ macro_rules! response {
             #[serde(flatten)]
             pub extra: ::serde_json::Map<String, ::serde_json::Value>,
         }
+
+        masked_debug!($name);
     };
 }

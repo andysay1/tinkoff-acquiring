@@ -86,7 +86,7 @@ impl Error {
 }
 
 /// Ошибка, которую вернуло API Т-Банка.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 #[non_exhaustive]
 pub struct ApiError {
     /// Метод API.
@@ -102,6 +102,21 @@ pub struct ApiError {
     /// Полное тело ответа: в нём остаются `Status`, `PaymentId` и другие
     /// поля, например при `REJECTED` в `Charge`.
     pub raw: Value,
+}
+
+impl fmt::Debug for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut raw = self.raw.clone();
+        crate::transport::mask(&mut raw);
+        f.debug_struct("ApiError")
+            .field("method", &self.method)
+            .field("code", &self.code)
+            .field("message", &self.message)
+            .field("details", &self.details)
+            .field("http_status", &self.http_status)
+            .field("raw", &raw)
+            .finish()
+    }
 }
 
 impl ApiError {
