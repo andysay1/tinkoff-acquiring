@@ -18,6 +18,7 @@ Rust-клиент интернет-эквайринга Т-Банка (Tinkoff A
 | Своя форма и 3DS | `Check3dsVersion`, `FinishAuthorize`, `Submit3DSAuthorization`, `Submit3DSAuthorizationV2`, помощники для 3DS Method и CReq |
 | СБП и цифровой рубль | `GetQr`, `QrMembersList`, `GetQrState`, `GetQrBankList`, `SbpPayTest`, `AddAccountQr`, `GetAddAccountQrState`, `GetAccountQrList`, `ChargeQr` |
 | Кошельки | T-Pay, SberPay, Mir Pay, Alfa Pay |
+| Мультирасчёты | `CreateSpDeal`, `CloseSpDeal`, `InitPayout`, `PayPayout`, `GetPayoutState`, `CancelPayout`, `GetSbpMembers` |
 | Справки | `getConfirmOperation` |
 | Уведомления | проверка подписи по исходным байтам и типизированный разбор: платёж, привязка карты, привязка счёта, фискализация |
 
@@ -32,7 +33,7 @@ Rust-клиент интернет-эквайринга Т-Банка (Tinkoff A
 
 ```toml
 [dependencies]
-tinkoff-acquiring = "0.3"
+tinkoff-acquiring = "0.4"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -158,6 +159,35 @@ client.sbp_pay_test(&SbpPayTest::new(&p.payment_id)).await?;
 # Ok(()) }
 ```
 
+## Мультирасчёты
+
+Банк держит деньги покупателя в сделке, пока площадка не заплатит продавцу. Нужны
+два терминала: для приёма и для выплат (`…E2C`).
+
+```rust,no_run
+use tinkoff_acquiring::{Client, CloseSpDeal, CreateSpDeal, Init, InitPayout};
+
+# async fn run(shop: Client, payouts: Client) -> tinkoff_acquiring::Result<()> {
+let deal = shop.create_sp_deal(&CreateSpDeal::new()).await?.sp_accumulation_id;
+let payment = shop
+    .init(
+        &Init::new(100_000, "order-42")
+            .in_deal(&deal)
+            .payment_recipient_id("+79998887766"),
+    )
+    .await?;
+// Покупатель платит по payment.payment_url, затем продавец отправляет товар.
+payouts
+    .init_payout(&InitPayout::to_phone(95_000, "payout-42", &deal, "79998887766", "100000000004"))
+    .await?;
+// Остаток, 50 ₽, — комиссия площадки. Закрытие необратимо.
+shop.close_sp_deal(&CloseSpDeal::new(&deal)).await?;
+# Ok(()) }
+```
+
+Методы сверены с протоколами банка от 21.03.2025, на терминале банка не проверены.
+Выплаты подписываются только через `Token`, подпись сертификатом не поддерживается.
+
 ## Уведомления
 
 Проверяйте подпись по **исходным байтам** тела и отвечайте `200` с телом `OK`:
@@ -218,7 +248,7 @@ let raw = client.execute_raw("v2/SomeNewMethod", body).await?; // подпись
 ## Синхронный клиент
 
 ```toml
-tinkoff-acquiring = { version = "0.3", features = ["blocking"] }
+tinkoff-acquiring = { version = "0.4", features = ["blocking"] }
 ```
 
 ```rust,ignore
@@ -249,7 +279,7 @@ TBANK_TERMINAL_KEY=…DEMO TBANK_PASSWORD=… \
 
 ## Переход с 0.2
 
-Версия 0.3 — полная переработка, API несовместим с 0.2. См. [CHANGELOG.md](CHANGELOG.md).
+В 0.4 добавлены Мультирасчёты. Версия 0.3 — полная переработка, API несовместим с 0.2. См. [CHANGELOG.md](CHANGELOG.md).
 
 ## Лицензия
 

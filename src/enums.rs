@@ -238,6 +238,46 @@ string_enum! {
 }
 
 string_enum! {
+    /// Мультирасчёты: уровень проверки получателя выплаты.
+    pub enum LevelOfConfidence {
+        /// Низкий.
+        Low = "low",
+        /// Средний.
+        Moderate = "moderate",
+        /// Высокий.
+        High = "high",
+    }
+}
+
+string_enum! {
+    /// Статус выплаты по протоколу A2C_V2 «Мультирасчёты».
+    pub enum PayoutStatus {
+        /// Выплата создана, обработка не начата.
+        New = "NEW",
+        /// Идёт авторизация.
+        Authorizing = "AUTHORIZING",
+        /// Банк проверяет данные.
+        Checking = "CHECKING",
+        /// Данные проверены: выплату на карту или партнёру пора провести через
+        /// [`PayPayout`](crate::PayPayout).
+        Checked = "CHECKED",
+        /// Банк обрабатывает зачисление; итог уточняйте через
+        /// [`GetPayoutState`](crate::GetPayoutState).
+        CreditChecking = "CREDIT_CHECKING",
+        /// Деньги зачисляются. В примерах банка встречается `COMPLITING`.
+        Completing = "COMPLETING" | "COMPLITING",
+        /// Деньги зачислены.
+        Completed = "COMPLETED",
+        /// Выплата отклонена.
+        Rejected = "REJECTED",
+        /// Выплата партнёру отменяется.
+        CreditCanceling = "CREDIT_CANCELING",
+        /// Выплата партнёру отменена.
+        CreditCanceled = "CREDIT_CANCELED",
+    }
+}
+
+string_enum! {
     /// Тип уведомления, если это не уведомление о платеже.
     pub enum NotificationType {
         /// Привязка карты.
@@ -286,5 +326,18 @@ impl<'de> serde::Deserialize<'de> for CardType {
             2 => CardType::ChargeAndTopUp,
             n => CardType::Other(n),
         })
+    }
+}
+
+impl PayoutStatus {
+    /// Статус больше не изменится без нового запроса.
+    ///
+    /// [`Completed`](Self::Completed) — выплата партнёру ещё может быть отменена
+    /// через [`CancelPayout`](crate::CancelPayout), пока сделка открыта.
+    pub fn is_final(&self) -> bool {
+        matches!(
+            self,
+            Self::Completed | Self::Rejected | Self::CreditCanceled
+        )
     }
 }

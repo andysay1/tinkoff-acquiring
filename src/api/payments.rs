@@ -1,7 +1,9 @@
 //! Проведение платежа: `Init`, `Confirm`, `Cancel`, `Charge`, `GetState`,
 //! `CheckOrder`, `SendClosingReceipt`, `getConfirmOperation`.
 
-use crate::enums::{Language, OperationInitiatorType, PayType, PaymentStatus, Route, Source};
+use crate::enums::{
+    Language, LevelOfConfidence, OperationInitiatorType, PayType, PaymentStatus, Route, Source,
+};
 use crate::receipt::Receipt;
 use crate::request::Signing;
 use crate::Amount;
@@ -118,6 +120,20 @@ pub struct Init {
     /// Распределение по магазинам (маркетплейсы).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shops: Option<Vec<Shop>>,
+    /// Мультирасчёты: получатель выплаты, до 16 символов (обычно телефон).
+    /// На терминале Мультирасчётов обязателен.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payment_recipient_id: Option<String>,
+    /// Мультирасчёты: сделка, в которую зачислить платёж. Номер выдаёт банк.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deal_id: Option<String>,
+    /// Мультирасчёты: открыть сделку вместе с платежом (`"NN"`). Номер сделки
+    /// придёт в уведомлении, см. [`PaymentNotification::deal_id`](crate::PaymentNotification::deal_id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub create_deal_with_type: Option<String>,
+    /// Мультирасчёты: уровень проверки получателя выплаты.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level_of_confidence: Option<LevelOfConfidence>,
 }
 
 impl Init {
@@ -138,7 +154,28 @@ impl Init {
             data: Map::new(),
             receipt: None,
             shops: None,
+            payment_recipient_id: None,
+            deal_id: None,
+            create_deal_with_type: None,
+            level_of_confidence: None,
         }
+    }
+
+    /// Мультирасчёты: открыть новую сделку вместе с платежом
+    /// (`CreateDealWithType=NN`).
+    #[must_use]
+    pub fn new_deal(mut self) -> Self {
+        self.create_deal_with_type = Some(crate::api::deals::DEAL_TYPE_NN.into());
+        self.deal_id = None;
+        self
+    }
+
+    /// Мультирасчёты: зачислить платёж в открытую сделку `deal_id`.
+    #[must_use]
+    pub fn in_deal(mut self, deal_id: impl Into<String>) -> Self {
+        self.deal_id = Some(deal_id.into());
+        self.create_deal_with_type = None;
+        self
     }
 
     /// Родительский рекуррентный платёж (`Recurrent=Y`): после оплаты в
@@ -197,9 +234,13 @@ setters!(Init {
     redirect_due_date: String,
     /// Магазины маркетплейса.
     shops: Vec<Shop>,
+    /// Мультирасчёты: получатель выплаты.
+    payment_recipient_id: String,
+    /// Мультирасчёты: уровень проверки получателя выплаты.
+    level_of_confidence: LevelOfConfidence,
 });
 
-fn check_len(field: &str, value: &str, max: usize) -> Result<(), String> {
+pub(crate) fn check_len(field: &str, value: &str, max: usize) -> Result<(), String> {
     let n = value.chars().count();
     if n > max {
         return Err(format!("{field}: {n} символов, максимум {max}"));
@@ -207,7 +248,7 @@ fn check_len(field: &str, value: &str, max: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn check_data(data: &Map<String, Value>) -> Result<(), String> {
+pub(crate) fn check_data(data: &Map<String, Value>) -> Result<(), String> {
     if data.len() > 20 {
         return Err(format!("DATA: {} пар, максимум 20", data.len()));
     }
@@ -232,6 +273,15 @@ impl_request!(Init => InitResponse, "v2/Init", {
             check_len("Description", d, 140)?;
         }
         check_data(&self.data)?;
+        if let Some(id) = &self.payment_recipient_id {
+            crate::api::deals::check_recipient(id)?;
+        }
+        if let Some(id) = &self.deal_id {
+            crate::api::deals::check_deal_id("DealId", id)?;
+            if self.create_deal_with_type.is_some() {
+                return Err("DealId и CreateDealWithType вместе не передаются".into());
+            }
+        }
         if let Some(r) = &self.receipt {
             r.validate_for_amount(self.amount)?;
         }

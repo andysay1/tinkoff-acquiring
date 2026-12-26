@@ -245,7 +245,7 @@ pub struct PaymentNotification {
     pub details: Option<String>,
     /// Дополнительные параметры (`Data`). Вложенные объекты не входят в
     /// подпись банка, поэтому их содержимое подписью не защищено.
-    #[serde(default, alias = "DATA", deserialize_with = "crate::de::map_or_null")]
+    #[serde(default, alias = "DATA", deserialize_with = "crate::de::map_or_text")]
     pub data: Map<String, Value>,
     /// Поля, которых нет в этой версии библиотеки.
     #[serde(flatten)]
@@ -253,6 +253,24 @@ pub struct PaymentNotification {
 }
 
 masked_debug!(PaymentNotification);
+
+impl PaymentNotification {
+    /// Мультирасчёты: номер сделки (`SpAccumulationId`).
+    ///
+    /// Сначала берётся поле верхнего уровня: оно входит в подпись банка.
+    /// Значение из `Data` подписью не защищено, сверяйте его со своим.
+    pub fn deal_id(&self) -> Option<String> {
+        [&self.extra, &self.data]
+            .into_iter()
+            .flat_map(|fields| ["SpAccumulationId", "DealId"].map(|key| fields.get(key)))
+            .flatten()
+            .find_map(|value| match value {
+                Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_owned()),
+                Value::Number(n) => Some(n.to_string()),
+                _ => None,
+            })
+    }
+}
 
 /// Уведомление о привязке карты.
 #[derive(Clone, Serialize, Deserialize)]

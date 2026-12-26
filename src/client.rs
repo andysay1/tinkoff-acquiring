@@ -90,6 +90,20 @@ macro_rules! api_methods {
             mirpay_deep_link(MirPayDeepLink) -> MirPayDeepLinkResponse;
             /// [`AlfaPayLink`] — ссылка Alfa Pay.
             alfapay_link(AlfaPayLink) -> LinkResponse;
+            /// [`CreateSpDeal`] — открыть сделку (Мультирасчёты).
+            create_sp_deal(CreateSpDeal) -> CreateSpDealResponse;
+            /// [`CloseSpDeal`] — закрыть сделку, необратимо (Мультирасчёты).
+            close_sp_deal(CloseSpDeal) -> CloseSpDealResponse;
+            /// [`InitPayout`] — создать выплату из сделки.
+            init_payout(InitPayout) -> PayoutResponse;
+            /// [`PayPayout`] — отправить деньги по выплате на карту или партнёру.
+            pay_payout(PayPayout) -> PayoutResponse;
+            /// [`GetPayoutState`] — статус выплаты.
+            get_payout_state(GetPayoutState) -> PayoutResponse;
+            /// [`CancelPayout`] — отменить выплату партнёру.
+            cancel_payout(CancelPayout) -> PayoutResponse;
+            /// [`GetSbpMembers`] — банки СБП для выплат.
+            get_sbp_members(GetSbpMembers) -> GetSbpMembersResponse;
         }
     };
 }

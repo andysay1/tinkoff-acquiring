@@ -179,17 +179,30 @@ where
     }
 }
 
-/// JSON-объект или `null` (→ пустой объект).
-pub(crate) fn map_or_null<'de, D: Deserializer<'de>>(
+/// JSON-объект или `null` (→ пустой объект). Объект может прийти и строкой:
+/// JSON или `ключ=значение|ключ=значение` (протокол Мультирасчётов описывает
+/// `DATA` уведомления как `String`).
+pub(crate) fn map_or_text<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<serde_json::Map<String, serde_json::Value>, D::Error> {
     use serde::Deserialize;
     match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(text) => {
+            if let Ok(serde_json::Value::Object(m)) = serde_json::from_str(&text) {
+                return Ok(m);
+            }
+            Ok(text
+                .split('|')
+                .filter_map(|pair| pair.split_once('='))
+                .map(|(k, v)| (k.trim().to_owned(), v.trim().into()))
+                .filter(|(k, _): &(String, serde_json::Value)| !k.is_empty())
+                .collect())
+        }
         serde_json::Value::Null => Ok(serde_json::Map::new()),
         serde_json::Value::Object(m) => Ok(m),
         other => Err(de::Error::invalid_type(
             de::Unexpected::Other(&other.to_string()),
-            &"объект",
+            &"объект или строка",
         )),
     }
 }
